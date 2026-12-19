@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Ops</title>
+<meta name="claude:search" content="A personal job-search command center modeled on open-source job agents. Paste a job description and Claude scores it from 1 to 5 against a stored resume, flags gaps and dealbreakers, and drafts a tailored resume and cover letter. A tracker table holds every scored job with status, notes, filters and pipeline counts, like a lightweight applicant tracking board for the candidate.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eaf6ef);--em:#00a86b;--emd:light-dark(#00a86b,#0a7a52);--pk:light-dark(#ffd6e0,#3a1f28);--mut:light-dark(#5c6460,#9fb5aa);--line:light-dark(#e3e7e5,#1d3328);--card:light-dark(#f6f8f7,#0a1f16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-weight:800;line-height:1.05;margin:0}h2{font-size:24px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;border-radius:0}
+button.ghost{background:transparent;color:var(--ink)}button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+pre,.scroll{overflow-x:auto}.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<style>
+header{background:var(--emd);color:#fff;padding:28px 0 24px}
+header h1{font-size:clamp(32px,6vw,52px)}header p{margin:6px 0 0;max-width:62ch;opacity:.92}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0;margin-top:22px;border-top:2px solid rgba(255,255,255,.5)}
+.stats div,.stats button{padding:12px 14px 6px 0}.stats b{display:block;font-size:34px;line-height:1}.stats span{font-size:14px;opacity:.9}
+.stats button{background:none;border:0;color:#fff;text-align:left;min-height:44px;font-weight:400;cursor:pointer;border-bottom:3px solid transparent}
+.stats button span::after{content:' →';opacity:.8}
+.stats button:hover,.stats button.on{border-bottom-color:#fff}
+</style>
+<header><div class="wrap">
+<h1>Job Ops</h1>
+<p>Score every posting against your resume before you spend an evening on it. Apply to the 4s and 5s.</p>
+<div class="stats" id="stats"><div><b>–</b><span>Tracked</span></div></div>
+</div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border-bottom:2px solid var(--ink)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pane{padding:24px 20px}.pane+.pane{background:var(--pk)}
+textarea{width:100%;min-height:170px;padding:12px;border:2px solid var(--ink);background:var(--bg);resize:vertical;border-radius:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.hint{font-size:14px;color:var(--mut)}
+#result{margin-top:6px}
+.score{display:inline-grid;place-items:center;width:44px;height:44px;font-weight:800;font-size:22px;color:#fff;background:#888}
+.s5,.s4{background:var(--em)}.s3{background:#c98a00}.s2,.s1{background:#c2334d}
+.res h3{margin:0;font-size:20px;line-height:1.2}.res ul{margin:6px 0 0;padding-left:20px}
+.res .top{display:flex;gap:14px;align-items:center}
+.out{white-space:pre-wrap;background:var(--bg);border:2px solid var(--ink);padding:14px;margin-top:12px;max-height:520px;overflow:auto;font-size:15px}
+</style>
+<section class="grid">
+ <div class="pane">
+  <h2>Evaluate a job</h2>
+  <p class="hint">Paste the full job description, with the link on the first line if you have it.</p>
+  <textarea id="jd" placeholder="https://www.linkedin.com/jobs/view/…&#10;Systems Administrator — Acme Corp (Remote)&#10;About the job…"></textarea>
+  <div class="row"><button id="evalBtn">Score it</button><span class="hint" id="evalMsg"></span></div>
+ </div>
+ <div class="pane">
+  <h2>Result</h2>
+  <div id="result"><p class="hint">A score from 1 to 5, why you fit, what's missing, and any dealbreakers show here. Save it to the tracker, or have Claude draft a tailored resume and cover letter.</p></div>
+ </div>
+</section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 14px}
+.tools input,.tools select{min-height:44px;padding:0 12px;border:2px solid var(--ink);background:var(--bg);border-radius:0}
+.tools input{flex:1 1 220px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:14px;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--ink)}
+td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td .score{width:36px;height:36px;font-size:18px}
+td a{color:inherit;font-weight:600}
+td small{display:block;color:var(--mut);font-size:14px}
+td select,td input{min-height:40px;border:1px solid var(--line);background:var(--card);padding:0 8px;width:100%;border-radius:0}
+.why{font-size:14px;margin-top:4px}.gap{color:#c2334d}
+tr.dim{opacity:.55}
+#empty{padding:30px 0;color:var(--mut)}
+#pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 8px}
+#pager .info{margin-right:auto;color:var(--mut);font-size:15px}
+#pager button{min-width:44px;padding:0 12px}
+#pager button.cur{background:var(--em);border-color:var(--em);color:#fff}
+</style>
+<section class="wrap" id="tracker">
+ <div class="tools">
+  <h2 style="margin-right:auto">Tracker</h2>
+  <input id="q" type="search" placeholder="Search role, company, notes" aria-label="Search">
+  <select id="fStatus" aria-label="Status filter"><option value="">All statuses</option></select>
+  <select id="fPosted" aria-label="Posted"><option value="" selected>Any time</option><option value="24h">Latest scan</option></select>
+  <select id="fScore" aria-label="Minimum score"><option value="0" selected>Any score</option><option value="4">4 and up</option><option value="3">3 and up</option></select>
+  <button class="ghost" id="showAll" type="button">Show all jobs</button>
+ </div>
+ <div class="scroll"><table class="stack"><thead><tr><th>Fit</th><th>Role</th><th>Location · Pay</th><th>Status</th><th>Notes</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <p id="empty">Loading your tracker…</p>
+ <nav id="pager" aria-label="Pages"></nav>
+</section>
+
+<style>
+details.prof{margin:40px auto 60px;border-top:2px solid var(--ink);padding-top:16px}
+details.prof summary{font-weight:800;font-size:22px;cursor:pointer;min-height:44px}
+#prof{min-height:320px;font-size:15px}
+</style>
+<section class="wrap">
+ <details class="prof"><summary>Your profile and criteria</summary>
+  <p class="hint">Claude scores and tailors against this text. Edit it when your resume or targets change.</p>
+  <textarea id="prof"></textarea>
+  <div class="row"><button id="saveProf">Save profile</button><span class="hint" id="profMsg"></span></div>
+ </details>
+</section>
+
+<script>
+{
+const DEFAULT_PROFILE=`CANDIDATE: Anu Liyanagamage — Staten Island, NY
+
+TARGET ROLES: IT support, systems administrator, cloud support, desktop engineer, application engineer, network administrator, help desk analyst.
+LOCATION: Remote is the priority. Hybrid OK only in New Jersey. No fully on-site roles elsewhere.
+PAY: $65k–$100k (or about $31–$48/hr).
+FRESHNESS: postings from the last 24 hours.
+
+RESUME
+Systems and technical support specialist, 7+ years: end-user device troubleshooting, IT asset management, system administration in mission-critical, high-volume environments. Break/fix, proactive monitoring, change coordination, clear customer communication.
+
+Independent Tech Consultant, New York — Nov 2024–Present
+- IT infrastructure assessments and system optimization for small-to-midsize businesses.
+- Automated workflows and system monitoring configurations to keep client infrastructure up.
+
+Alpine Global, New York — Systems Engineer, May 2023–Jun 2024
+- Led implementation of centralized security, asset management and enterprise collaboration systems.
+- Administered Windows Server, VMware and cloud-based virtual environments.
+- Automated user provisioning and onboarding with PowerShell and Active Directory.
+
+Methodist Health System, Dallas — IT Help Desk Analyst, Apr 2022–Nov 2022
+- Supported 1,000+ users in clinical environments; ticket routing and front-line service.
+- Maintained Microsoft Server and EPIC systems; 30+ tickets a day in Cherwell; tracked KPIs.
+
+City University of New York, Staten Island — IT Analyst, Sep 2017–Apr 2022
+- Managed VMware, Dell KACE and Windows Server for 1,000+ users.
+- Directed a 6-month Windows 10 migration with change management across departments.
+- Trained and supervised 5 technicians; cut resolution times.
+
+Brinks, New York — Product Analyst, Apr 2017–Sep 2017
+- Helped launch a customer mobile app that cut support calls 40%; KPI reporting in Atlas Systems.
+
+EDUCATION: BS Business Management (Computer Science minor), CUNY College of Staten Island.
+CERTS: AWS Certified Cloud Practitioner; Thinkful Data Science Program (Python).
+NOT HELD: security clearance; CCNA; Microsoft/Azure certs (unless added here).`;
+
+const RUBRIC=`Score 1-5:
+5 = meets every must-have, level and pay fit, remote (or NJ hybrid). Apply today.
+4 = meets nearly all must-haves, one small gap that the resume can bridge. Apply.
+3 = real stretch: 2+ gaps or level/pay mismatch. Only if very interested.
+2 = major gaps (core skill or years far beyond the resume).
+1 = dealbreaker: requires clearance, on-site outside NJ, pay clearly under $65k, or wrong field.
+Judge only from the resume text. Do not assume skills it does not show.`;
+
+const STATUSES=['New','To apply','Applied','Interview','Offer','Rejected','Skipped'];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https:\/\//.test(u||'')?u:'';
+let db=null,sample=null,jobs=new Map(),profile=DEFAULT_PROFILE,lastEval=null;
+
+$('fStatus').innerHTML+=STATUSES.map(s=>`<option>${s}</option>`).join('');
+$('prof').value=DEFAULT_PROFILE;
+
+function stats(){
+ const v=[...jobs.values()],c=s=>v.filter(j=>j.status===s).length;
+ const items=[[v.length,'Tracked','all'],[v.filter(j=>(j.score|0)>=4).length,'Scored 4+','top'],[c('Applied'),'Applied','Applied'],[c('Interview'),'Interviews','Interview'],[c('Offer'),'Offers','Offer']];
+ $('stats').innerHTML=items.map(([n,l,k])=>`<button type="button" data-view="${k}" class="${k===activeView?'on':''}" aria-label="Show ${l.toLowerCase()} jobs"><b>${n}</b><span>${l}</span></button>`).join('');
+}
+function render(){
+ stats();
+ const q=$('q').value.toLowerCase(),fs=$('fStatus').value,min=+$('fScore').value,fp=$('fPosted').value;
+ const day=j=>[j.source,j.posted].map(x=>(String(x||'').match(/\d{4}-\d{2}-\d{2}/)||[])[0]).filter(Boolean).sort().pop()||'';
+ const latest=[...jobs.values()].map(day).sort().pop()||'';
+ const recent=j=>latest&&day(j)===latest;
+ const list=[...jobs.values()].filter(j=>(!fp||recent(j))&&(j.score|0)>=min&&(!fs||j.status===fs)&&(!q||[j.title,j.company,j.notes,j.location].join(' ').toLowerCase().includes(q)))
+  .sort((a,b)=>(b.score|0)-(a.score|0)||String(b.posted||'').localeCompare(String(a.posted||'')));
+ $('empty').textContent=jobs.size?(list.length?'':($('fPosted').value?'No jobs from the latest scan match. Switch to "Any time" to see older ones, or ask Claude to run a new scan.':'No jobs match these filters.')):'No jobs yet. Score one above, or ask Claude to run a scan.';
+ const pages=Math.max(1,Math.ceil(list.length/PER));if(page>=pages)page=pages-1;
+ const shown=list.slice(page*PER,page*PER+PER);
+ $('pager').innerHTML=list.length?`<span class="info">Showing ${page*PER+1}–${page*PER+shown.length} of ${list.length} jobs</span>`+(pages>1?`<button class="ghost" data-pg="${page-1}" ${page?'':'disabled'} aria-label="Previous page">← Prev</button>`+Array.from({length:pages},(_,i)=>`<button class="ghost${i===page?' cur':''}" data-pg="${i}" aria-label="Page ${i+1}"${i===page?' aria-current="page"':''}>${i+1}</button>`).join('')+`<button class="ghost" data-pg="${page+1}" ${page<pages-1?'':'disabled'} aria-label="Next page">Next →</button>`:''):'';
+ $('rows').innerHTML=shown.map(j=>{
+  const u=safeUrl(j.url),d=['Rejected','Skipped'].includes(j.status)?' class="dim"':'';
+  return `<tr${d} data-id="${esc(j.id)}">
+  <td><span class="score s${j.score|0}">${esc(j.score??'?')}</span></td>
+  <td>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(j.title)}</a>`:`<b>${esc(j.title)}</b>`}<small>${esc(j.company)}${j.posted?' · '+esc(j.posted):''}</small>
+   ${j.why?`<div class="why">${esc(j.why)}</div>`:''}${j.gaps?`<div class="why gap">Gap: ${esc(j.gaps)}</div>`:''}</td>
+  <td>${esc(j.location)}<small>${esc(j.salary||'Pay not listed')}</small></td>
+  <td><select data-f="status" aria-label="Status">${STATUSES.map(s=>`<option${s===j.status?' selected':''}>${s}</option>`).join('')}</select></td>
+  <td><input data-f="notes" value="${esc(j.notes)}" placeholder="Add a note" aria-label="Notes"></td>
+  <td><button class="ghost" data-act="tailor">Tailor</button></td></tr>`}).join('');
+}
+let activeView='',page=0;const PER=10;
+['q','fStatus','fScore','fPosted'].forEach(i=>$(i).addEventListener('input',()=>{activeView='';page=0;render()}));
+$('pager').addEventListener('click',e=>{const b=e.target.closest('button[data-pg]');if(!b||b.disabled)return;page=+b.dataset.pg;render();$('tracker').scrollIntoView({behavior:'smooth'})});
+$('showAll').addEventListener('click',()=>{$('q').value='';$('fStatus').value='';$('fPosted').value='';$('fScore').value='0';activeView='all';page=0;render()});
+$('stats').addEventListener('click',e=>{
+ const b=e.target.closest('button[data-view]');if(!b)return;
+ const k=b.dataset.view;activeView=k;page=0;
+ $('q').value='';$('fPosted').value='';
+ $('fScore').value=k==='top'?'4':'0';
+ $('fStatus').value=['all','top'].includes(k)?'':k;
+ render();$('tracker').scrollIntoView({behavior:'smooth'});
+});
+
+$('rows').addEventListener('change',async e=>{
+ const f=e.target.dataset.f,tr=e.target.closest('tr');if(!f||!tr||!db)return;
+ const j=jobs.get(tr.dataset.id);if(!j)return;
+ try{await db.doc('jobs/'+j.id).update({[f]:e.target.value})}catch(err){alertMsg('Could not save: '+err.message)}
+});
+$('rows').addEventListener('click',e=>{
+ if(e.target.dataset.act!=='tailor')return;
+ const j=jobs.get(e.target.closest('tr').dataset.id);if(j)tailor(j);
+});
+function alertMsg(t){$('evalMsg').textContent=t}
+
+async function evaluate(){
+ const jd=$('jd').value.trim();if(!jd){alertMsg('Paste a job description first.');return}
+ if(!sample){alertMsg('Scoring needs Claude, which is not available in this view.');return}
+ $('evalBtn').disabled=true;alertMsg('Scoring against your resume…');
+ try{
+  const r=await sample.json(`You are a strict, honest career coach. Evaluate this job for the candidate.
+${RUBRIC}
+
+CANDIDATE PROFILE:
+${profile}
+
+JOB POSTING:
+${jd.slice(0,12000)}
+
+Return JSON only: {"title":string,"company":string,"url":string (https link if present in the posting, else ""),"location":string,"salary":string (as posted, else ""),"score":integer 1-5,"verdict":string (one line),"why":string (one sentence: strongest matches, citing real resume items),"gaps":string (one sentence, "" if none),"dealbreakers":[string],"keywords":[string] (5-8 terms from the posting the tailored resume should mirror, only ones the candidate genuinely has)}`,{modelTier:'default'});
+  lastEval={...r,jd};showResult(r);alertMsg('');
+ }catch(err){alertMsg(err.code==='rate_limited'?'Claude is busy. Try again in a minute.':'Could not score: '+(err.message||err))}
+ $('evalBtn').disabled=false;
+}
+function showResult(r){
+ const s=Math.max(1,Math.min(5,r.score|0));
+ $('result').innerHTML=`<div class="res"><div class="top"><span class="score s${s}">${s}</span><div><h3>${esc(r.title)}</h3><span class="hint">${esc(r.company)} · ${esc(r.location)} ${r.salary?'· '+esc(r.salary):''}</span></div></div>
+ <p><b>${esc(r.verdict)}</b></p><ul><li>${esc(r.why)}</li>${r.gaps?`<li class="gap">${esc(r.gaps)}</li>`:''}${(r.dealbreakers||[]).map(d=>`<li class="gap">Dealbreaker: ${esc(d)}</li>`).join('')}</ul>
+ <div class="row"><button id="saveJob">Save to tracker</button><button class="ghost" id="tailorNow">Tailor resume + cover letter</button></div><div id="tailorOut"></div></div>`;
+ $('saveJob').onclick=saveEval;$('tailorNow').onclick=()=>tailor({...r,jd:lastEval.jd},$('tailorOut'));
+}
+async function saveEval(){
+ if(!db||!lastEval)return;
+ const id='p'+Date.now().toString(36);
+ const r=lastEval,today=new Date();
+ const doc={id,title:r.title||'Untitled',company:r.company||'',url:safeUrl(r.url),location:r.location||'',salary:r.salary||'',score:Math.max(1,Math.min(5,r.score|0)),why:r.why||'',gaps:[r.gaps,...(r.dealbreakers||[])].filter(Boolean).join('; '),status:'New',notes:'',posted:`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`,source:'pasted',jd:(r.jd||'').slice(0,6000)};
+ try{await db.doc('jobs/'+id).set(doc);$('saveJob').textContent='Saved';$('saveJob').disabled=true}catch(err){alertMsg('Could not save: '+err.message)}
+}
+async function tailor(j,target){
+ target=target||$('result');
+ if(!sample){alertMsg('Tailoring needs Claude, which is not available in this view.');return}
+ if(target===$('result'))$('result').innerHTML=`<div class="res"><h3>${esc(j.title)} · ${esc(j.company)}</h3><div id="tailorOut"></div></div>`,target=$('tailorOut'),$('result').scrollIntoView({behavior:'smooth'});
+ target.innerHTML='<div class="out">Drafting…</div><div class="row"><button class="ghost" id="copyT">Copy</button></div>';
+ const out=target.querySelector('.out');
+ try{
+  const r=await sample(`Tailor the candidate's resume and write a cover letter for this job.
+HARD RULE: reword and reorder only what is in the resume. Never invent employers, dates, numbers, tools, certifications or achievements. If the job needs something the resume lacks, leave it out and list it under "Gaps to address" at the end.
+
+CANDIDATE PROFILE:
+${profile}
+
+JOB: ${j.title} at ${j.company} (${j.location})
+${j.jd?('POSTING:\n'+String(j.jd).slice(0,9000)):'Fit notes: '+(j.why||'')+' Gaps: '+(j.gaps||'')}
+
+Output plain text in three parts:
+1. TAILORED SUMMARY (3 lines) and SKILLS line mirroring the posting's terms the candidate genuinely has.
+2. TAILORED EXPERIENCE BULLETS for each role, most relevant first.
+3. COVER LETTER, under 250 words, direct and specific, no clichés.
+Then "Gaps to address".`,{modelTier:'default',onText:({text})=>{out.textContent=text}});
+  out.textContent=r.text;
+ }catch(err){out.textContent='Could not draft: '+(err.message||err)}
+ target.querySelector('#copyT').onclick=async()=>{try{await navigator.clipboard.writeText(out.textContent);target.querySelector('#copyT').textContent='Copied'}catch(e){}};
+}
+$('evalBtn').addEventListener('click',evaluate);
+
+$('saveProf').addEventListener('click',async()=>{
+ if(!db){$('profMsg').textContent='Saving is not available in this view.';return}
+ profile=$('prof').value;
+ try{await db.doc('profile/main').set({text:profile,updated:Date.now()});$('profMsg').textContent='Saved.'}catch(e){$('profMsg').textContent='Could not save: '+e.message}
+});
+
+(async()=>{
+ const timer=setTimeout(()=>{if(!jobs.size)$('empty').textContent='The tracker is taking a while to load.'},10000);
+ claude.use('sample').then(s=>{sample=s}).catch(()=>{});
+ try{db=await claude.use('db')}catch(e){}
+ if(!db){clearTimeout(timer);$('empty').textContent='Sign in to claude.ai to load your tracker.';stats();return}
+ db.doc('profile/main').get().then(s=>{if(s.exists&&s.data().text){profile=s.data().text;if(!$('prof').dataset.touched)$('prof').value=profile}}).catch(()=>{});
+ $('prof').addEventListener('input',()=>$('prof').dataset.touched=1);
+ db.collection('jobs').onSnapshot(snap=>{clearTimeout(timer);jobs=new Map(snap.docs.map(d=>[d.data().id||d.id,{...d.data(),id:d.data().id||d.id}]));
+  const a=document.activeElement;if(a&&a.closest&&a.closest('#rows')&&a.tagName==='INPUT')return;render()},err=>{clearTimeout(timer);$('empty').textContent='Could not load the tracker: '+err.message});
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#jd').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
